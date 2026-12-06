@@ -1,4 +1,6 @@
 import os
+import struct
+import subprocess
 from datetime import datetime
 
 try:
@@ -10,10 +12,31 @@ except (ImportError, OSError):
 def get_connection():
     if pyodbc is None:
         raise RuntimeError("The Microsoft ODBC driver libraries are not installed or cannot be loaded.")
+
+    server = os.getenv("MSSQL_SERVER", "localhost")
+    database = os.getenv("MSSQL_DATABASE", "appdb")
     connection_string = os.getenv("MSSQL_CONNECTION_STRING")
+
+    if os.getenv("MSSQL_ENTRA") == "1":
+        if not connection_string:
+            connection_string = (
+                f"DRIVER={{ODBC Driver 18 for SQL Server}};"
+                f"SERVER={server};DATABASE={database};Encrypt=yes;TrustServerCertificate=no;Connection Timeout=60;"
+            )
+        az_cli = os.path.expanduser("~/homebrew/bin/az")
+        if not os.path.exists(az_cli):
+            az_cli = "az"
+        result = subprocess.run(
+            [az_cli, "account", "get-access-token", "--resource", "https://database.windows.net", "--query", "accessToken", "-o", "tsv"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        token = result.stdout.strip().encode("utf-16-le")
+        attrs_before = {1256: struct.pack("<I", len(token)) + token}
+        return pyodbc.connect(connection_string, attrs_before=attrs_before)
+
     if not connection_string:
-        server = os.getenv("MSSQL_SERVER", "localhost")
-        database = os.getenv("MSSQL_DATABASE", "appdb")
         trusted = os.getenv("MSSQL_TRUSTED_CONNECTION", "yes")
         connection_string = (
             f"DRIVER={{ODBC Driver 18 for SQL Server}};"
@@ -26,7 +49,7 @@ def get_connection():
             connection_string = (
                 f"DRIVER={{ODBC Driver 18 for SQL Server}};"
                 f"SERVER={server};DATABASE={database};"
-                f"UID={username};PWD={password};Encrypt=yes;TrustServerCertificate=yes;"
+                f"UID={username};PWD={password};Encrypt=yes;TrustServerCertificate=no;"
             )
     return pyodbc.connect(connection_string)
 

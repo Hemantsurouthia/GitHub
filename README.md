@@ -61,3 +61,25 @@ Open http://localhost:5000. If macOS or another application uses port 5000, star
 
 - `POST /api/submissions` — JSON body `{"name":"Ada","message":"Hello"}`
 - `GET /api/submissions` — returns stored submissions
+
+## Azure SQL with Microsoft Entra authentication
+
+Sign in to Azure CLI and configure these environment variables:
+
+```bash
+eval "$(~/homebrew/bin/brew shellenv)"
+az login
+export MSSQL_SERVER='test09122026.database.windows.net'
+export MSSQL_DATABASE='free-sql-db-9571673'
+export MSSQL_ENTRA='1'
+export DYLD_LIBRARY_PATH="$HOME/homebrew/lib:${DYLD_LIBRARY_PATH:-}"
+```
+
+Then start the app:
+
+```bash
+source .venv/bin/activate
+PORT=5052 python app.py
+```
+
+The application obtains an Azure SQL access token from the active Azure CLI login. Use `az logout` to remove that local login.
