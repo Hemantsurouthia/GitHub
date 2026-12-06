@@ -1,0 +1,19 @@
+IF DB_ID(N'appdb') IS NULL
+BEGIN
+    CREATE DATABASE appdb;
+END;
+GO
+
+USE appdb;
+GO
+
+IF OBJECT_ID(N'dbo.Submissions', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Submissions (
+        Id INT IDENTITY(1,1) PRIMARY KEY,
+        Name NVARCHAR(100) NOT NULL,
+        Message NVARCHAR(MAX) NOT NULL,
+        CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+    );
+END;
+GO

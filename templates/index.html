@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Three-Tier Submission App</title>
+  <style>
+    :root { --ink:#16213e; --brand:#2563eb; --surface:#fff; --bg:#eef4ff; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; font-family:Inter,system-ui,-apple-system,sans-serif; color:var(--ink); background:linear-gradient(135deg,#eef4ff,#f8fbff); }
+    main { max-width:980px; margin:auto; padding:48px 20px; }
+    header { margin-bottom:28px; }
+    h1 { margin:0 0 8px; font-size:clamp(28px,5vw,44px); }
+    header p { margin:0; color:#64748b; }
+    .grid { display:grid; grid-template-columns:minmax(280px,.8fr) 1.2fr; gap:20px; }
+    .card { background:var(--surface); border:1px solid #dbe7f7; border-radius:16px; padding:22px; box-shadow:0 12px 32px rgba(37,99,235,.08); }
+    label { display:block; margin:14px 0 7px; font-weight:700; }
+    input, textarea { width:100%; border:1px solid #cbd5e1; border-radius:9px; padding:11px 12px; font:inherit; }
+    textarea { min-height:120px; resize:vertical; }
+    button { width:100%; border:0; border-radius:9px; margin-top:14px; padding:12px; background:var(--brand); color:white; font-weight:800; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:not-allowed; }
+    .notice { min-height:22px; margin:10px 0 0; color:#dc2626; }
+    .items { display:grid; gap:10px; }
+    .item { border:1px solid #e2e8f0; border-radius:10px; padding:13px; }
+    .item strong { display:block; }
+    .item time { color:#94a3b8; font-size:.78rem; }
+    .item p { margin:8px 0 0; white-space:pre-wrap; }
+    @media (max-width:720px) { .grid { grid-template-columns:1fr; } main { padding-top:28px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>Three-tier submission app</h1><p>Enter a record, save it to MS SQL, and retrieve submissions.</p></header>
+    <section class="grid">
+      <form class="card" id="submission-form">
+        <h2>Create submission</h2>
+        <label for="name">Name</label>
+        <input id="name" name="name" maxlength="100" required>
+        <label for="message">Message</label>
+        <textarea id="message" name="message" required></textarea>
+        <button id="submit-button" type="submit">Save to database</button>
+        <p class="notice" id="notice" role="alert"></p>
+      </form>
+      <section class="card">
+        <h2>Stored submissions</h2>
+        <div class="items" id="submissions"><p>Loading…</p></div>
+      </section>
+    </section>
+  </main>
+  <script>
+    const form = document.querySelector('#submission-form');
+    const list = document.querySelector('#submissions');
+    const notice = document.querySelector('#notice');
+    const button = document.querySelector('#submit-button');
+
+    async function loadSubmissions() {
+      const response = await fetch('/api/submissions');
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        throw new Error(detail.error || 'Could not retrieve submissions');
+      }
+      const submissions = await response.json();
+      list.replaceChildren();
+      if (!submissions.length) {
+        list.innerHTML = '<p>No submissions yet.</p>';
+        return;
+      }
+      submissions.forEach(submission => {
+        const item = document.createElement('article');
+        item.className = 'item';
+        const strong = document.createElement('strong');
+        strong.textContent = submission.name;
+        const time = document.createElement('time');
+        time.textContent = submission.createdAt ? new Date(submission.createdAt).toLocaleString() : '';
+        const message = document.createElement('p');
+        message.textContent = submission.message;
+        item.append(strong, time, message);
+        list.append(item);
+      });
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      notice.textContent = '';
+      button.disabled = true;
+      try {
+        const payload = Object.fromEntries(new FormData(form));
+        const response = await fetch('/api/submissions', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Could not save submission');
+        form.reset();
+        await loadSubmissions();
+      } catch (error) {
+        notice.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    loadSubmissions().catch(error => { notice.textContent = error.message; });
+  </script>
+</body>
+</html>
